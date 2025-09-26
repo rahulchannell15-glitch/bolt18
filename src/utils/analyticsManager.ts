@@ -239,6 +239,10 @@ export const updateAnalyticsFromCurrentData = () => {
   const registeredUsers = JSON.parse(localStorage.getItem('mindcare_registered_users') || '[]');
   const therapistServices = JSON.parse(localStorage.getItem('mindcare_therapist_services') || '[]');
   const bookings = JSON.parse(localStorage.getItem('mindcare_bookings') || '[]');
+  const moodEntries = JSON.parse(localStorage.getItem('mindcare_mood_entries') || '[]');
+  const cbtRecords = JSON.parse(localStorage.getItem('mindcare_cbt_records') || '[]');
+  const gratitudeEntries = JSON.parse(localStorage.getItem('mindcare_gratitude_entries') || '[]');
+  const sleepLogs = JSON.parse(localStorage.getItem('mindcare_sleep_logs') || '[]');
   
   const analytics = getAnalytics();
   
@@ -271,6 +275,71 @@ export const updateAnalyticsFromCurrentData = () => {
   analytics.revenue.totalRevenue = totalRevenue;
   analytics.revenue.monthlyRevenue = totalRevenue;
   analytics.revenue.averageSessionValue = totalSessions > 0 ? totalRevenue / totalSessions : 120;
+  
+  // Calculate patient engagement levels based on activity data
+  const patients = registeredUsers.filter((u: any) => u.role === 'patient');
+  const totalPatients = patients.length + 1; // +1 for demo patient
+  
+  // Calculate engagement based on multiple factors
+  const engagementScores = patients.map((patient: any) => {
+    let score = 0;
+    
+    // Mood tracking activity (weight: 30%)
+    const patientMoodEntries = moodEntries.filter((entry: any) => entry.userId === patient.id);
+    if (patientMoodEntries.length > 0) {
+      const recentEntries = patientMoodEntries.filter((entry: any) => {
+        const entryDate = new Date(entry.date);
+        const weekAgo = new Date();
+        weekAgo.setDate(weekAgo.getDate() - 7);
+        return entryDate >= weekAgo;
+      });
+      score += (recentEntries.length / 7) * 30; // Max 30 points for daily mood tracking
+    }
+    
+    // Therapy module usage (weight: 25%)
+    const patientCBT = cbtRecords.filter((record: any) => record.userId === patient.id);
+    const patientGratitude = gratitudeEntries.filter((entry: any) => entry.userId === patient.id);
+    const patientSleep = sleepLogs.filter((log: any) => log.userId === patient.id);
+    const totalTherapyActivities = patientCBT.length + patientGratitude.length + patientSleep.length;
+    score += Math.min(25, totalTherapyActivities * 2); // Max 25 points
+    
+    // Session attendance (weight: 25%)
+    const patientSessions = bookings.filter((booking: any) => booking.patientId === patient.id);
+    const completedPatientSessions = patientSessions.filter((s: any) => s.status === 'completed');
+    if (patientSessions.length > 0) {
+      score += (completedPatientSessions.length / patientSessions.length) * 25;
+    }
+    
+    // Recent activity (weight: 20%)
+    const recentActivity = [...patientMoodEntries, ...patientCBT, ...patientGratitude, ...patientSleep]
+      .filter((activity: any) => {
+        const activityDate = new Date(activity.date || activity.timestamp);
+        const threeDaysAgo = new Date();
+        threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+        return activityDate >= threeDaysAgo;
+      });
+    score += Math.min(20, recentActivity.length * 3); // Max 20 points
+    
+    return { patientId: patient.id, score: Math.min(100, score) };
+  });
+  
+  // Add demo patient with moderate engagement
+  engagementScores.push({ patientId: 'demo-patient', score: 65 });
+  
+  // Categorize engagement levels
+  const highlyActive = engagementScores.filter(p => p.score >= 70).length;
+  const moderatelyActive = engagementScores.filter(p => p.score >= 40 && p.score < 70).length;
+  const lowActivity = engagementScores.filter(p => p.score < 40).length;
+  
+  // Store engagement data for charts
+  const engagementData = [
+    { name: 'Highly Active', value: highlyActive, color: '#10B981' },
+    { name: 'Moderately Active', value: moderatelyActive, color: '#3B82F6' },
+    { name: 'Low Activity', value: lowActivity, color: '#F59E0B' }
+  ];
+  
+  // Save engagement data separately for charts
+  localStorage.setItem('mindcare_patient_engagement', JSON.stringify(engagementData));
   
   analytics.lastUpdated = new Date().toISOString();
   

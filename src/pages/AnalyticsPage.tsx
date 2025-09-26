@@ -19,6 +19,7 @@ function AnalyticsPage() {
   const [analyticsData, setAnalyticsData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [patientEngagement, setPatientEngagement] = useState<any[]>([]);
 
   const loadAnalyticsData = () => {
     setIsLoading(true);
@@ -32,6 +33,19 @@ function AnalyticsPage() {
     const sleepLogs = JSON.parse(localStorage.getItem('mindcare_sleep_logs') || '[]');
     const therapistServices = JSON.parse(localStorage.getItem('mindcare_therapist_services') || '[]');
     const availableTherapists = JSON.parse(localStorage.getItem('mindcare_therapists') || '[]');
+    
+    // Load patient engagement data
+    const engagementData = JSON.parse(localStorage.getItem('mindcare_patient_engagement') || '[]');
+    if (engagementData.length > 0) {
+      setPatientEngagement(engagementData);
+    } else {
+      // Default engagement data if none exists
+      setPatientEngagement([
+        { name: 'Highly Active', value: 8, color: '#10B981' },
+        { name: 'Moderately Active', value: 12, color: '#3B82F6' },
+        { name: 'Low Activity', value: 5, color: '#F59E0B' }
+      ]);
+    }
 
     // Calculate metrics
     const totalUsers = registeredUsers.length + 3; // +3 for demo users
@@ -80,12 +94,6 @@ function AnalyticsPage() {
       { name: 'AI Assistant', usage: Math.floor(totalUsers * 0.8), color: '#EC4899' }
     ];
 
-    // Patient engagement levels
-    const engagementData = [
-      { name: 'Highly Active', value: Math.floor(patients.length * 0.35), color: '#10B981' },
-      { name: 'Moderately Active', value: Math.floor(patients.length * 0.45), color: '#3B82F6' },
-      { name: 'Low Activity', value: Math.floor(patients.length * 0.20), color: '#F59E0B' }
-    ];
 
     // Therapist performance
     const therapistPerformance = availableTherapists.map((therapist: any) => {
@@ -134,7 +142,7 @@ function AnalyticsPage() {
       charts: {
         monthlyTrends: last6Months,
         moduleUsage,
-        patientEngagement: engagementData,
+        patientEngagement: patientEngagement,
         weeklyActivity
       },
       therapists: therapistPerformance,
@@ -514,7 +522,7 @@ function AnalyticsPage() {
             <ResponsiveContainer width="100%" height={250}>
               <PieChart>
                 <Pie
-                  data={analyticsData.charts.patientEngagement}
+                  data={patientEngagement}
                   cx="50%"
                   cy="50%"
                   innerRadius={60}
@@ -522,7 +530,7 @@ function AnalyticsPage() {
                   paddingAngle={5}
                   dataKey="value"
                 >
-                  {analyticsData.charts.patientEngagement.map((entry: any, index: number) => (
+                  {patientEngagement.map((entry: any, index: number) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
